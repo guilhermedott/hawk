@@ -1,0 +1,93 @@
+{
+  "name": "hawk-desktop",
+  "version": "1.0.0",
+  "description": "Aplicação Desktop do sistema HAWK — Monitoramento e Gestão de Ativos",
+  "main": "src/main.js",
+  "private": true,
+  "type": "commonjs",
+  "author": "Equipe HAWK",
+  "license": "ISC",
+  "scripts": {
+    "dev": "electron . --dev",
+    "dev:attach": "electron . --dev --external-back --external-web",
+    "start": "electron .",
+    "test": "electron . --smoke-test",
+    "build:web": "node ./scripts/build-assets.mjs --web-only",
+    "build:back": "node ./scripts/build-assets.mjs --back-only",
+    "build": "node ./scripts/build-assets.mjs",
+    "pack:only": "electron-builder --dir",
+    "dist:only": "electron-builder --win",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.hawk.desktop",
+    "productName": "HAWK",
+    "afterPack": "./scripts/after-pack.cjs",
+    "asarUnpack": [
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": ".",
+        "filter": [
+          ".env"
+        ]
+      },
+      {
+        "from": "../back",
+        "to": "back",
+        "filter": [
+          "dist/**/*",
+          "prisma/**/*",
+          "package.json",
+          ".env",
+          ".env.example"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HAWK"
+    }
+  },
+  "allowScripts": {
+    "electron": true,
+    "electron-winstaller": true
+  }
+}

@@ -5,7 +5,11 @@
   "main": "index.js",
   "scripts": {
     "dev": "concurrently -n WEB,BACK -c blue,green \"npm run dev --prefix web\" \"npm run start:dev --prefix back\"",
-    "install:all": "npm install --prefix web && npm install --prefix back"
+    "dev:desktop": "concurrently -k -n BACK,WEB,DESKTOP -c green,blue,magenta \"node desktop/scripts/dev-back.mjs\" \"npm run dev --prefix web\" \"npm run dev:attach --prefix desktop\"",
+    "build:desktop": "npm run build --prefix desktop",
+    "start:desktop": "npm run start --prefix desktop",
+    "dist:desktop": "npm run dist --prefix desktop",
+    "install:all": "npm install --prefix web && npm install --prefix back && npm install --prefix desktop"
   },
   "private": true,
   "keywords": [],

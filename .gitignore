@@ -2,5 +2,8 @@ node_modules
 .env
 .env.local
 .next
+out
 dist
+release
+renderer
 .vercel
