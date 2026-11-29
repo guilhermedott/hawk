@@ -22,6 +22,12 @@ import {
 import { DataPageState } from '@/components/dashboard/DataPageState';
 import { useDashboardData } from '@/components/dashboard/useDashboardData';
 import { api, ApiError } from '@/lib/api';
+import {
+  hasValidationErrors,
+  validateTicketForm,
+  type TicketFormErrors,
+  type TicketFormValues,
+} from '@/lib/validators';
 
 import {
   formatDateTime,
@@ -78,12 +84,14 @@ export default function ChamadosPage() {
   const [query, setQuery] = useState('');
 
   const [showNew, setShowNew] = useState(false);
-  const [form, setForm] = useState<NewTicketForm>(blankForm);
+  const [form, setForm] = useState<TicketFormValues>(blankForm);
+  const [fieldErrors, setFieldErrors] = useState<TicketFormErrors>({});
   const [assets, setAssets] = useState<Asset[]>([]);
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetsError, setAssetsError] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState('');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailError, setDetailError] = useState('');
@@ -193,8 +201,16 @@ export default function ChamadosPage() {
 
   async function createTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitting(true);
+    const validation = validateTicketForm(form);
+    setFieldErrors(validation);
     setFormError('');
+    setSuccess('');
+
+    if (hasValidationErrors(validation)) {
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       await api<Ticket>('/tickets', {
@@ -208,7 +224,9 @@ export default function ChamadosPage() {
       });
 
       setForm(blankForm);
+      setFieldErrors({});
       setShowNew(false);
+      setSuccess('Chamado aberto com sucesso.');
       await reload();
     } catch (err) {
       setFormError(
@@ -224,6 +242,7 @@ export default function ChamadosPage() {
 
     setUpdatingStatus(true);
     setDetailError('');
+    setSuccess('');
 
     try {
       await api<Ticket>(`/tickets/${selected.id}`, {
@@ -231,6 +250,7 @@ export default function ChamadosPage() {
         body: { status: newStatus },
       });
 
+      setSuccess(`Status do chamado atualizado para "${ticketStatusLabel(newStatus)}".`);
       await reload();
     } catch (err) {
       setDetailError(
@@ -244,6 +264,7 @@ export default function ChamadosPage() {
   const closeNew = () => {
     if (submitting) return;
     setShowNew(false);
+    setFieldErrors({});
     setFormError('');
   };
 
@@ -257,7 +278,10 @@ export default function ChamadosPage() {
 
       {error && data && (
         <div className="dashboard-refresh-error" role="status">
-          {error}
+          <span>{error}</span>
+          <button className="text-action" type="button" onClick={() => void reload()}>
+            Tentar novamente
+          </button>
         </div>
       )}
 
@@ -274,6 +298,7 @@ export default function ChamadosPage() {
               type="button"
               onClick={() => {
                 setForm(blankForm);
+                setFieldErrors({});
                 setFormError('');
                 setAssetsError('');
                 setShowNew(true);
@@ -325,6 +350,12 @@ export default function ChamadosPage() {
               </div>
             </article>
           </section>
+
+          {success && (
+            <div className="success-message" role="status">
+              {success}
+            </div>
+          )}
 
           <section className="panel data-panel">
             <div className="panel-heading">
@@ -490,7 +521,7 @@ export default function ChamadosPage() {
               </button>
             </div>
 
-            <form className="asset-form" onSubmit={createTicket}>
+            <form className="asset-form" onSubmit={createTicket} noValidate>
               {formError && (
                 <div className="form-error" role="alert">
                   {formError}
@@ -504,9 +535,9 @@ export default function ChamadosPage() {
               )}
 
               <label>
-                Ativo relacionado
+                Ativo relacionado *
                 <select
-                  required
+                  className={fieldErrors.assetId ? 'input-invalid' : ''}
                   value={form.assetId}
                   disabled={assetsLoading || assets.length === 0}
                   onChange={(event) =>
@@ -524,6 +555,9 @@ export default function ChamadosPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.assetId && (
+                  <span className="field-error">{fieldErrors.assetId}</span>
+                )}
               </label>
 
               {!assetsLoading && !assetsError && assets.length === 0 && (
@@ -533,22 +567,24 @@ export default function ChamadosPage() {
               )}
 
               <label>
-                Título
+                Título *
                 <input
-                  required
-                  minLength={3}
-                  maxLength={100}
+                  className={fieldErrors.title ? 'input-invalid' : ''}
                   placeholder="Ex.: Computador não liga"
                   value={form.title}
                   onChange={(event) =>
                     setForm({ ...form, title: event.target.value })
                   }
                 />
+                {fieldErrors.title && (
+                  <span className="field-error">{fieldErrors.title}</span>
+                )}
               </label>
 
               <label>
-                Prioridade
+                Prioridade *
                 <select
+                  className={fieldErrors.priority ? 'input-invalid' : ''}
                   value={form.priority}
                   onChange={(event) =>
                     setForm({
@@ -563,21 +599,25 @@ export default function ChamadosPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.priority && (
+                  <span className="field-error">{fieldErrors.priority}</span>
+                )}
               </label>
 
               <label className="asset-notes-field">
-                Descrição do problema
+                Descrição do problema *
                 <textarea
-                  required
-                  minLength={10}
-                  maxLength={1000}
+                  className={fieldErrors.description ? 'input-invalid' : ''}
                   rows={4}
-                  placeholder="Descreva o que está acontecendo..."
+                  placeholder="Descreva o que está acontecendo (mín. 10 caracteres)..."
                   value={form.description}
                   onChange={(event) =>
                     setForm({ ...form, description: event.target.value })
                   }
                 />
+                {fieldErrors.description && (
+                  <span className="field-error">{fieldErrors.description}</span>
+                )}
               </label>
 
               <p className="ticket-form-hint">

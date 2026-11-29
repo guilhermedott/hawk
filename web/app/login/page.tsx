@@ -10,6 +10,11 @@ import { FormAlert } from '@/components/ui/FormAlert';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import {
+  hasValidationErrors,
+  validateLoginForm,
+  type LoginFormErrors,
+} from '@/lib/validators';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -17,18 +22,16 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<LoginFormErrors>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const fe: typeof fieldErrors = {};
-    if (!/^\S+@\S+\.\S+$/.test(email)) fe.email = 'Informe um e-mail válido';
-    if (!password) fe.password = 'Informe a senha';
+    const fe = validateLoginForm({ email, password });
     setFieldErrors(fe);
     setErrors([]);
-    if (Object.keys(fe).length) return;
+    if (hasValidationErrors(fe)) return;
 
     setLoading(true);
     try {

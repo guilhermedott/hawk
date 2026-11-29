@@ -10,33 +10,32 @@ import { FormAlert } from '@/components/ui/FormAlert';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import {
+  hasValidationErrors,
+  validateRegisterForm,
+  type RegisterFormErrors,
+  type RegisterFormValues,
+} from '@/lib/validators';
 
-const empty = { name: '', surname: '', birthDate: '', email: '', password: '', confirm: '' };
-type Form = typeof empty;
-
-function validate(f: Form, accepted: boolean) {
-  const e: Partial<Record<keyof Form | 'terms', string>> = {};
-  if (f.name.trim().length < 2) e.name = 'Informe seu nome';
-  if (f.surname.trim().length < 2) e.surname = 'Informe seu sobrenome';
-  if (!f.birthDate) e.birthDate = 'Informe a data de nascimento';
-  else if (new Date(f.birthDate) > new Date()) e.birthDate = 'A data não pode ser futura';
-  if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Informe um e-mail válido';
-  if (f.password.length < 8) e.password = 'A senha deve ter pelo menos 8 caracteres';
-  if (f.confirm !== f.password) e.confirm = 'As senhas não conferem';
-  if (!accepted) e.terms = 'Aceite as políticas e os termos para continuar';
-  return e;
-}
+const empty: RegisterFormValues = {
+  name: '',
+  surname: '',
+  birthDate: '',
+  email: '',
+  password: '',
+  confirm: '',
+};
 
 export default function RegisterPage() {
   const { register } = useAuth();
   const router = useRouter();
-  const [form, setForm] = useState<Form>(empty);
+  const [form, setForm] = useState<RegisterFormValues>(empty);
   const [accepted, setAccepted] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof validate>>({});
+  const [fieldErrors, setFieldErrors] = useState<RegisterFormErrors>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const bind = (k: keyof Form) => ({
+  const bind = (k: keyof RegisterFormValues) => ({
     name: k,
     value: form[k],
     error: fieldErrors[k],
@@ -45,10 +44,10 @@ export default function RegisterPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const fe = validate(form, accepted);
+    const fe = validateRegisterForm(form, accepted);
     setFieldErrors(fe);
     setErrors([]);
-    if (Object.keys(fe).length) return;
+    if (hasValidationErrors(fe)) return;
 
     setLoading(true);
     try {

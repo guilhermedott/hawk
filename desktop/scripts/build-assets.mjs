@@ -40,7 +40,7 @@ if (!webOnly) {
 
 if (!backOnly) {
   fs.rmSync(webOutDir, { recursive: true, force: true });
-  runStep('Gerando export estático do Next.js (web)', 'npm', ['run', 'build'], webDir, {
+  runStep('Gerando export estático do Next.js (web)', 'npx', ['next', 'build', '--webpack'], webDir, {
     NEXT_OUTPUT_MODE: 'export',
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001',
   });

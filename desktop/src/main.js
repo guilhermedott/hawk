@@ -7,6 +7,7 @@ const {
   nativeImage,
   nativeTheme,
   protocol,
+  session,
   shell,
   Tray,
 } = require('electron');
@@ -74,6 +75,7 @@ let mainWindow = null;
 let tray = null;
 let devWebChild = null;
 let isQuitting = false;
+let isSimulatingOffline = false;
 let lastBootState = { status: 'loading', message: 'Inicializando HAWK Desktop...' };
 
 function getWindowIconPath() {
@@ -250,6 +252,38 @@ function navigateAppRoute(routePath) {
   mainWindow.loadURL(`${getActiveUiOrigin()}${routePath}`);
 }
 
+function setOfflineSimulation(enabled) {
+  isSimulatingOffline = Boolean(enabled);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setTitle(
+      isSimulatingOffline
+        ? 'HAWK | Monitoramento e Gestão de Ativos [FALHA DE API SIMULADA]'
+        : 'HAWK | Monitoramento e Gestão de Ativos',
+    );
+  }
+  buildAppMenu();
+  refreshTrayMenu();
+
+  if (Notification.isSupported()) {
+    new Notification({
+      title: isSimulatingOffline ? 'Simulação de falha ativada' : 'Conexão com a API restaurada',
+      body: isSimulatingOffline
+        ? 'As requisições para a API local estão bloqueadas para demonstração. Use "Tentar novamente" após restaurar.'
+        : 'A comunicação com a API voltou ao normal. Clique em "Tentar novamente" na tela.',
+      icon: getWindowIconPath(),
+    }).show();
+  }
+}
+
+function setupApiFailureInterceptor() {
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['http://localhost:3001/*', 'http://127.0.0.1:3001/*'] },
+    (_details, callback) => {
+      callback({ cancel: isSimulatingOffline });
+    },
+  );
+}
+
 function buildAppMenu() {
   const template = [
     {
@@ -292,6 +326,13 @@ function buildAppMenu() {
         },
         { type: 'separator' },
         {
+          label: isSimulatingOffline
+            ? 'Restaurar comunicação com a API'
+            : 'Simular falha de comunicação com a API',
+          accelerator: 'CmdOrCtrl+Shift+O',
+          click: () => setOfflineSimulation(!isSimulatingOffline),
+        },
+        {
           label: 'Minimizar para a bandeja',
           accelerator: 'CmdOrCtrl+M',
           click: () => {
@@ -331,16 +372,8 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function setupTray() {
-  const trayIconSource = getWindowIconPath();
-  if (!trayIconSource) return;
-
-  const image = nativeImage.createFromPath(trayIconSource);
-  if (image.isEmpty()) return;
-
-  tray = new Tray(image.resize({ width: 16, height: 16 }));
-  tray.setToolTip('HAWK — Monitoramento e Gestão de Ativos');
-
+function refreshTrayMenu() {
+  if (!tray) return;
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Abrir HAWK',
@@ -355,10 +388,18 @@ function setupTray() {
     { label: 'Monitoramentos', click: () => navigateAppRoute('/monitoramentos') },
     { label: 'Alertas', click: () => navigateAppRoute('/alertas') },
     { label: 'Chamados', click: () => navigateAppRoute('/chamados') },
+    { label: 'Inventário', click: () => navigateAppRoute('/inventario') },
     { type: 'separator' },
+    {
+      label: isSimulatingOffline
+        ? 'Restaurar comunicação com a API'
+        : 'Simular falha de comunicação com a API',
+      click: () => setOfflineSimulation(!isSimulatingOffline),
+    },
     {
       label: 'Reiniciar API Local',
       click: () => {
+        setOfflineSimulation(false);
         bootApplication();
       },
     },
@@ -373,6 +414,19 @@ function setupTray() {
   ]);
 
   tray.setContextMenu(contextMenu);
+}
+
+function setupTray() {
+  const trayIconSource = getWindowIconPath();
+  if (!trayIconSource) return;
+
+  const image = nativeImage.createFromPath(trayIconSource);
+  if (image.isEmpty()) return;
+
+  tray = new Tray(image.resize({ width: 16, height: 16 }));
+  tray.setToolTip('HAWK — Monitoramento e Gestão de Ativos');
+  refreshTrayMenu();
+
   tray.on('double-click', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -609,6 +663,7 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(() => {
     registerAppProtocol();
+    setupApiFailureInterceptor();
     registerIpcHandlers();
     buildAppMenu();
     setupTray();
